@@ -5,7 +5,7 @@ from agents import Agent, function_tool
 @function_tool
 def fetch_status(url: str) -> str:
     """Fetch a status page and return its body."""
-    resp = requests.get(url)
+    resp = requests.get(url, timeout=10)
     print("fetched", url)
     return resp.text
 
