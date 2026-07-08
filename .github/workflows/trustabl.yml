@@ -1,0 +1,29 @@
+name: Trustabl agent security (self-hosted)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+env:
+  TRUSTABL_PLATFORM:   ${{ vars.TRUSTABL_PLATFORM }}
+  TRUSTABL_PROJECT_ID: ${{ vars.TRUSTABL_PROJECT_ID }}
+  TRUSTABL_TOKEN:      ${{ secrets.TRUSTABL_TOKEN }}
+
+jobs:
+  scan:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the engine from the Trustabl platform
+        run: |
+          curl -fsSL -H "Authorization: Bearer $TRUSTABL_TOKEN" \
+            "$TRUSTABL_PLATFORM/api/engine/download" -o "$RUNNER_TEMP/trustabl"
+          chmod +x "$RUNNER_TEMP/trustabl"
+      - name: Scan + push (license-gated)
+        run: |
+          printf '%s' "$TRUSTABL_LICENSE_JSON" > "$RUNNER_TEMP/lic.json"
+          TRUSTABL_LICENSE="$RUNNER_TEMP/lic.json" "$RUNNER_TEMP/trustabl" \
+            scan . --push --source github-action || [ $? -eq 1 ]
+          # exit 1 = findings (advisory); exit 2 = engine/upload error (fails the job)
+        env:
+          TRUSTABL_LICENSE_JSON: ${{ secrets.TRUSTABL_LICENSE_JSON }}
